@@ -1,0 +1,28 @@
+# Menandatangani APK di cabang siap/<versi>, menerbitkannya sebagai rilis, lalu menghapus cabang itu.
+name: Rilis
+on:
+  push:
+    branches: ['siap/*']
+permissions:
+  contents: write
+concurrency: rilis
+jobs:
+  rilis:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Tanda tangani
+        env:
+          KUNCI_APK: ${{ secrets.KUNCI_APK }}
+        run: bash tandatangani.sh masuk.apk rimpangku.apk
+      - name: Terbitkan
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          versi="${GITHUB_REF_NAME#siap/}"
+          [[ "$versi" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          sha256sum rimpangku.apk | tee sidik.txt
+          { echo "Rimpangku $versi untuk Android 8 atau lebih baru."; echo; echo "Cara memasang: https://rimpangku.pages.dev/unduh"; echo; echo "SHA-256: \`$(cut -d' ' -f1 sidik.txt)\`"; } > catatan.md
+          gh release create "v$versi" rimpangku.apk --target main --title "Rimpangku $versi" --notes-file catatan.md --latest
+          git push origin --delete "$GITHUB_REF_NAME"
